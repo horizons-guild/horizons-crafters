@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Horizons guild crafters</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: one column, summary first, three views behind tabs; the Hyjal view is a set-by-slot grid. */
+:root {
+  --bg: #f1f3ee;
+  --surface: #ffffff;
+  --ink: #1d2a22;
+  --muted: #5f6e64;
+  --line: #d5dbd2;
+  --accent: #2f6b4a;
+  --known-bg: #e3f0e4;
+  --known-ink: #1f5536;
+  --display: "Cinzel", "Palatino Linotype", Georgia, serif;
+  --body: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #131a16; --surface: #1b2520; --ink: #e4ebe5; --muted: #9aaa9f; --line: #2f3d35;
+    --accent: #7cc49a; --known-bg: #21402f; --known-ink: #bfe6cd; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #131a16; --surface: #1b2520; --ink: #e4ebe5; --muted: #9aaa9f; --line: #2f3d35;
+  --accent: #7cc49a; --known-bg: #21402f; --known-ink: #bfe6cd; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 16px/1.45 var(--body); }
+main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 48px; display: flex; flex-direction: column; gap: 20px; }
+h1 { font: 600 1.7rem/1.2 var(--display); margin: 0; text-wrap: balance; }
+h2 { font: 600 1.05rem/1.3 var(--display); margin: 0; }
+.sub { color: var(--muted); margin: 4px 0 0; }
+.tabs, .filters { display: flex; flex-wrap: wrap; gap: 8px; }
+button { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+button[aria-pressed="true"], button[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input, select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; min-width: 0; }
+input[type="search"] { flex: 1 1 220px; }
+section { display: flex; flex-direction: column; gap: 14px; }
+section[hidden] { display: none; }
+.scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+tr:last-child td { border-bottom: 0; }
+thead th { font-weight: 600; color: var(--muted); font-size: .85rem; white-space: nowrap; }
+.grid td { min-width: 150px; }
+.grid th[scope="row"] { font-weight: 600; white-space: nowrap; }
+.recipe { font-weight: 600; font-size: .92rem; }
+.none { color: var(--muted); font-size: .88rem; }
+td.known { background: var(--known-bg); }
+.who { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.chip { background: var(--known-bg); color: var(--known-ink); border-radius: 999px; padding: 1px 9px; font-size: .85rem; }
+td.known .chip { background: var(--surface); }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bar { display: inline-block; width: 90px; height: 6px; background: var(--line); border-radius: 3px; vertical-align: middle; margin-right: 8px; }
+.bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+.note { color: var(--muted); font-size: .9rem; margin: 0; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Horizons guild crafters</h1>
+    <p class="sub" id="summary">Loading guild data…</p>
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="Views">
+    <button role="tab" id="tab-hyjal" aria-selected="true" data-view="hyjal">Hyjal recipes</button>
+    <button role="tab" id="tab-search" aria-selected="false" data-view="search">All recipes</button>
+    <button role="tab" id="tab-roster" aria-selected="false" data-view="roster">Members by profession</button>
+  </div>
+
+  <section id="view-hyjal" aria-labelledby="tab-hyjal">
+    <p class="note" id="hyjal-summary"></p>
+    <div class="filters" id="hyjal-filters">
+      <button aria-pressed="true" data-prof="">All</button>
+      <button aria-pressed="false" data-prof="Blacksmithing">Blacksmithing</button>
+      <button aria-pressed="false" data-prof="Leatherworking">Leatherworking</button>
+      <button aria-pressed="false" data-prof="Tailoring">Tailoring</button>
+    </div>
+    <div class="scroll"><table class="grid" id="hyjal-table"></table></div>
+    <p class="note">Recipes are sold by Aisarra Nightmeadow for Malleable Essence of Nature: legs cost 8 at Friendly, the other slots cost 6 at a higher Guardians of Hyjal standing.</p>
+  </section>
+
+  <section id="view-search" aria-labelledby="tab-search" hidden>
+    <div class="filters">
+      <select id="recipe-prof" aria-label="Profession"><option value="">All professions</option></select>
+      <select id="recipe-known" aria-label="Who knows it"><option value="">Known or not</option><option value="yes">Someone knows it</option><option value="no">Nobody knows it yet</option></select>
+      <input type="search" id="recipe-q" placeholder="Recipe name, e.g. Mooncloth" aria-label="Recipe name">
+    </div>
+    <p class="note" id="search-note"></p>
+    <div class="scroll"><table id="search-table"></table></div>
+  </section>
+
+  <section id="view-roster" aria-labelledby="tab-roster" hidden>
+    <div class="filters">
+      <select id="roster-prof" aria-label="Profession"></select>
+      <input type="search" id="roster-q" placeholder="Filter by member name" aria-label="Member name">
+    </div>
+    <p class="note" id="roster-note"></p>
+    <div class="scroll"><table id="roster-table"></table></div>
+  </section>
+</main>
+
+<script>
+// [profession, who the set is for, [legs, shoulders, hands, feet]]
+const HYJAL = [
+  ["Blacksmithing", "Prot Warrior", ["Legguards of Glory", "Pauldrons of Glory", "Handguards of Glory", "Sabatons of Glory"]],
+  ["Blacksmithing", "Arms/Fury Warrior", ["Legplates of Glory", "Shoulders of Glory", "Gauntlets of Glory", "Greaves of Glory"]],
+  ["Blacksmithing", "Prot Paladin", ["Justice Leggings", "Justice Pauldrons", "Justice Handguards", "Justice Sabatons"]],
+  ["Blacksmithing", "Ret Paladin", ["Justice Legguards", "Justice Spaulders", "Justice Gauntlets", "Justice Greaves"]],
+  ["Blacksmithing", "Holy Paladin", ["Justice Legplates", "Justice Epaulets", "Justice Gloves", "Justice Treads"]],
+  ["Leatherworking", "Hunter", ["Wildstalker's Legguards", "Wildstalker's Spaulders", "Wildstalker's Gauntlets", "Wildstalker's Greaves"]],
+  ["Leatherworking", "Enh Shaman", ["Spiritcaller Leggings", "Spiritcaller Spaulders", "Spiritcaller Grips", "Spiritcaller Treads"]],
+  ["Leatherworking", "Ele Shaman", ["Spiritcaller Kilt", "Spiritcaller Mantle", "Spiritcaller Gloves", "Spiritcaller Boots"]],
+  ["Leatherworking", "Resto Shaman", ["Spiritcaller Pants", "Spiritcaller Epaulets", "Spiritcaller Gauntlets", "Spiritcaller Greaves"]],
+  ["Leatherworking", "Bear Druid", ["Grovekeeper Leggings", "Grovekeeper Spaulders", "Grovekeeper Gauntlets", "Grovekeeper Treads"]],
+  ["Leatherworking", "Balance Druid", ["Grovekeeper Trousers", "Grovekeeper Shoulderpads", "Grovekeeper Grips", "Grovekeeper Stompers"]],
+  ["Leatherworking", "Cat Druid", ["Grovekeeper Kilt", "Grovekeeper Mantle", "Grovekeeper Mitts", "Grovekeeper Sandals"]],
+  ["Leatherworking", "Resto Druid", ["Grovekeeper Legguards", "Grovekeeper Pauldrons", "Grovekeeper Handguards", "Grovekeeper Boots"]],
+  ["Leatherworking", "Rogue", ["Grimstitch Pants", "Grimstitch Spaulders", "Grimstitch Gloves", "Grimstitch Boots"]],
+  ["Tailoring", "Mage", ["Manaflare Pants", "Manaflare Mantle", "Manaflare Gloves", "Manaflare Boots"]],
+  ["Tailoring", "Shadow Priest", ["Pants of Conviction", "Mantle of Conviction", "Gloves of Conviction", "Treads of Conviction"]],
+  ["Tailoring", "Holy/Disc Priest", ["Leggings of Conviction", "Pauldrons of Conviction", "Handguards of Conviction", "Boots of Conviction"]],
+  ["Tailoring", "Warlock", ["Demonheart Leggings", "Demonheart Spaulders", "Demonheart Gloves", "Demonheart Boots"]],
+];
+const SLOTS = ["Legs", "Shoulders", "Hands", "Feet"];
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+let members = [], recipes = [];
+const crafters = new Map();      // recipe id -> [{member, profession}]
+const idsByName = new Map();     // lowercased recipe name -> [ids]
+
+function whoKnows(name) {
+  const out = [];
+  for (const id of idsByName.get(name.toLowerCase()) ?? []) out.push(...(crafters.get(id) ?? []));
+  return out.sort((a, b) => a.member.name.localeCompare(b.member.name));
+}
+function chips(list) {
+  const box = el("div", "who");
+  for (const c of list) box.append(el("span", "chip", `${c.member.name} (${c.member.cls})`));
+  return box;
+}
+
+function renderHyjal(prof) {
+  const t = $("hyjal-table"); t.replaceChildren();
+  const head = el("tr"); head.append(el("th", null, "Set"));
+  SLOTS.forEach((s) => head.append(el("th", null, s)));
+  const thead = el("thead"); thead.append(head); t.append(thead);
+  const body = el("tbody");
+  for (const [p, who, names] of HYJAL) {
+    if (prof && p !== prof) continue;
+    const tr = el("tr");
+    const th = el("th"); th.scope = "row"; th.append(el("div", null, who), el("div", "none", p)); tr.append(th);
+    for (const name of names) {
+      const known = whoKnows(name);
+      const td = el("td", known.length ? "known" : "");
+      td.append(el("div", "recipe", name));
+      td.append(known.length ? chips(known) : el("div", "none", "Nobody yet"));
+      tr.append(td);
+    }
+    body.append(tr);
+  }
+  t.append(body);
+}
+
+function renderSearch() {
+  const q = $("recipe-q").value.trim().toLowerCase(), prof = $("recipe-prof").value, want = $("recipe-known").value;
+  const t = $("search-table"); t.replaceChildren();
+  const hits = [];
+  for (const r of recipes) {
+    if (prof && r.prof !== prof) continue;
+    if (q && !r.name.toLowerCase().includes(q)) continue;
+    const known = (crafters.get(r.id) ?? []).slice().sort((x, y) => x.member.name.localeCompare(y.member.name));
+    if (want === "yes" && !known.length) continue;
+    if (want === "no" && known.length) continue;
+    hits.push({ r, known });
+  }
+  const shown = hits.slice(0, 100);
+  $("search-note").textContent = hits.length
+    ? `${hits.length} recipe${hits.length === 1 ? "" : "s"} match${shown.length < hits.length ? `, showing the first ${shown.length}. Pick a profession or type a name to narrow it down.` : "."}`
+    : "No recipe matches. Check the spelling or loosen the filters.";
+  for (const { r, known } of shown) {
+    const tr = el("tr");
+    const th = el("th"); th.scope = "row"; th.append(el("div", "recipe", r.name), el("div", "none", `${r.prof} - ${r.cat}`));
+    const td = el("td", known.length ? "" : "none"); if (known.length) td.append(chips(known)); else td.textContent = "Nobody yet";
+    tr.append(th, td); t.append(tr);
+  }
+}
+
+function renderRoster() {
+  const prof = $("roster-prof").value, q = $("roster-q").value.trim().toLowerCase();
+  const rows = [];
+  for (const m of members) for (const p of m.professions)
+    if (p.name === prof && m.name.toLowerCase().includes(q)) rows.push({ m, p });
+  rows.sort((a, b) => b.p.skill - a.p.skill || a.m.name.localeCompare(b.m.name));
+  $("roster-note").textContent = `${rows.length} member${rows.length === 1 ? "" : "s"} with ${prof}, highest skill first.`;
+  const t = $("roster-table"); t.replaceChildren();
+  const head = el("tr"); ["Member", "Class", "Level", "Skill", "Recipes known"].forEach((h) => head.append(el("th", null, h)));
+  const thead = el("thead"); thead.append(head); t.append(thead);
+  const body = el("tbody");
+  for (const { m, p } of rows) {
+    const tr = el("tr");
+    const skill = el("td", "num");
+    const bar = el("span", "bar"); const fill = el("i"); fill.style.width = `${p.max ? Math.round(100 * p.skill / p.max) : 0}%`; bar.append(fill);
+    skill.append(bar, document.createTextNode(`${p.skill} / ${p.max}`));
+    tr.append(el("td", null, m.name), el("td", null, m.cls), el("td", "num", m.level), skill, el("td", "num", p.recipes.length));
+    body.append(tr);
+  }
+  t.append(body);
+}
+
+document.querySelector(".tabs").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  for (const t of document.querySelectorAll(".tabs button")) {
+    const on = t === b; t.setAttribute("aria-selected", on); $("view-" + t.dataset.view).hidden = !on;
+  }
+});
+$("hyjal-filters").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  for (const f of $("hyjal-filters").children) f.setAttribute("aria-pressed", f === b);
+  renderHyjal(b.dataset.prof);
+});
+$("recipe-q").addEventListener("input", renderSearch);
+$("recipe-prof").addEventListener("change", renderSearch);
+$("recipe-known").addEventListener("change", renderSearch);
+$("roster-q").addEventListener("input", renderRoster);
+$("roster-prof").addEventListener("change", renderRoster);
+
+async function load() {
+  const json = async (f) => { const r = await fetch(f); if (!r.ok) throw new Error(`${f}: ${r.status}`); return r.json(); };
+  const [meta, m, r] = await Promise.all([json("meta.json"), json("members.json"), json("recipes.json")]);
+  members = m; recipes = r.filter((x) => !x.prof.includes("[DNT]")).sort((a, b) => a.name.localeCompare(b.name));
+  for (const p of [...new Set(recipes.map((x) => x.prof))].sort()) $("recipe-prof").append(new Option(p, p));
+  for (const rec of recipes) {
+    const k = rec.name.toLowerCase();
+    if (!idsByName.has(k)) idsByName.set(k, []);
+    idsByName.get(k).push(rec.id);
+  }
+  for (const member of members) for (const p of member.professions) for (const id of p.recipes) {
+    if (!crafters.has(id)) crafters.set(id, []);
+    crafters.get(id).push({ member, profession: p.name });
+  }
+  const when = new Date(meta.fetchedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  $("summary").textContent = `${meta.members} members, ${meta.members - meta.noProfile} with profession data, ${recipes.length} recipes in the game. Read from the game on ${when}.`;
+
+  const all = HYJAL.flatMap((s) => s[2]);
+  const knownCount = all.filter((n) => whoKnows(n).length).length;
+  $("hyjal-summary").textContent = `${knownCount} of ${all.length} Hyjal recipes are known by at least one member.`;
+
+  const profs = [...new Set(members.flatMap((x) => x.professions.map((p) => p.name)))].sort();
+  for (const p of profs) $("roster-prof").append(new Option(p, p));
+  if (profs.includes("Blacksmithing")) $("roster-prof").value = "Blacksmithing";
+
+  renderHyjal(""); renderSearch(); renderRoster();
+}
+load().catch((err) => { $("summary").textContent = `Could not load guild data (${err.message}). Reload the page to try again.`; });
+</script>
+</body>
+</html>

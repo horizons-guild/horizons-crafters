@@ -1,0 +1,9 @@
+# Local wrangler state and build output
+.wrangler/
+node_modules/
+# Output of test/run-local.mjs (a full copy of the guild data)
+test/out/
+# Credentials never belong in the repo
+*.txt
+.env*
+.dev.vars*

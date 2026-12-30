@@ -1,0 +1,11 @@
+{
+  "name": "horizons-crafters",
+  "private": true,
+  "type": "module",
+  "description": "Who-can-craft-what lookup for a World of Warcraft guild, refreshed on a schedule from the Battle.net API.",
+  "scripts": {
+    "test:local": "node test/run-local.mjs",
+    "dev:site": "cd site && npx wrangler@4 pages dev",
+    "deploy": "bash deploy.sh"
+  }
+}

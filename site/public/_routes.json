@@ -1,0 +1,1 @@
+{ "version": 1, "include": ["/members.json", "/recipes.json", "/meta.json"], "exclude": [] }
