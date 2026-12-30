@@ -61,15 +61,32 @@ const fetchTask = (tok, task) =>
   : task[0] === 't' ? get(tok, `/data/wow/profession/${task[1]}/skill-tier/${task[3]}`, STATIC_NS)
   : get(tok, `/profile/wow/character/${task[1]}/professions`, PROFILE_NS);
 
+// The crest is two greyscale images (emblem and border) plus the colours the guild tints them with.
+// Returns undefined if any part is unavailable; the page then shows no crest.
+async function guildCrest(tok) {
+  const crest = (await get(tok, `/data/wow/guild/${GUILD}`, PROFILE_NS))?.crest;
+  if (!crest) return undefined;
+  const rgb = (c) => [c.rgba.r, c.rgba.g, c.rgba.b];
+  const part = async (kind) => {
+    const media = await get(tok, `/data/wow/media/guild-crest/${kind}/${crest[kind].id}`, STATIC_NS);
+    const image = media?.assets?.find((a) => a.key === 'image')?.value;
+    return image && { image, color: rgb(crest[kind].color) };
+  };
+  const [emblem, border] = await Promise.all([part('emblem'), part('border')]);
+  return emblem && border ? { emblem, border, background: rgb(crest.background.color) } : undefined;
+}
+
 async function startPass(env, prev, now) {
   const state = { startedAt: now, tok: prev?.tok, tokExp: prev?.tokExp, queue: [], seen: [], members: 0, missing: 0 };
   const tok = await accessToken(env, state, now);
-  const [roster, index] = await Promise.all([
+  const [roster, index, crest] = await Promise.all([
     get(tok, `/data/wow/guild/${GUILD}/roster`, PROFILE_NS),
     get(tok, '/data/wow/profession/index', STATIC_NS),
+    guildCrest(tok),
   ]);
   if (!roster) throw new Error('guild roster not available');
   state.guild = roster.guild.name;
+  state.crest = crest;
   // The catalog goes first so that, by the time characters are read, any recipe
   // they know that the catalog lacks can be recognised and given a row.
   for (const p of index?.professions ?? []) state.queue.push(['p', p.id, p.name, 0]);
@@ -116,7 +133,7 @@ export async function step(env, now = Date.now(), opts = DEFAULTS) {
   if (!state?.queue) {
     if (state && now - state.startedAt < opts.passIntervalMs) return 'idle';
     state = await startPass(env, state, now);
-    budget -= 2; // roster + profession index
+    budget -= 5; // roster, profession index, guild, and the crest's two media lookups
   }
 
   // A run stays within one phase so that every catalog page is in before any character is read.
@@ -161,7 +178,7 @@ export async function step(env, now = Date.now(), opts = DEFAULTS) {
   await Promise.all([
     kv.put('site:members', `[\n${members ?? ''}\n]\n`),
     kv.put('site:recipes', `[\n${recipes ?? ''}\n]\n`),
-    kv.put('site:meta', JSON.stringify({ guild: state.guild, fetchedAt: new Date(now).toISOString(), members: state.members, noProfile: state.missing })),
+    kv.put('site:meta', JSON.stringify({ guild: state.guild, fetchedAt: new Date(now).toISOString(), members: state.members, noProfile: state.missing, crest: state.crest })),
   ]);
   await kv.put('state', JSON.stringify({ startedAt: state.startedAt, doneAt: now, tok: state.tok, tokExp: state.tokExp }));
   return `published: ${state.members} members, ${state.missing} without a profile, ${state.seen.length} recipes`;

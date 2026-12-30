@@ -29,6 +29,8 @@ All against `https://us.api.blizzard.com` with a client-credentials token from `
 | Purpose | Path | Namespace |
 |---|---|---|
 | Guild roster | `/data/wow/guild/{guild}/roster` | `profile-forever-us` |
+| Guild crest settings (emblem, border, colours) | `/data/wow/guild/{guild}` | `profile-forever-us` |
+| Crest emblem and border images | `/data/wow/media/guild-crest/{emblem\|border}/{id}` | `static-forever-us` |
 | A character's professions and known recipes | `/profile/wow/character/{slug}/professions` | `profile-forever-us` |
 | List of professions | `/data/wow/profession/index` | `static-forever-us` |
 | A profession's skill tiers | `/data/wow/profession/{id}` | `static-forever-us` |

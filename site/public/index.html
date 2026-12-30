@@ -64,6 +64,9 @@ td.known .chip { background: var(--surface); }
 .bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
 .note { color: var(--muted); font-size: .9rem; margin: 0; }
 header { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: flex-start; }
+.brand { display: flex; align-items: center; gap: 14px; }
+#crest { height: 60px; width: auto; flex: none; }
+#crest[hidden] { display: none; }
 a.btn { color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; text-decoration: none; white-space: nowrap; }
 a.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
 a.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -73,9 +76,12 @@ a.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 <body>
 <main>
   <header>
-    <div>
-      <h1>Horizons guild crafters</h1>
-      <p class="sub" id="summary">Loading guild data…</p>
+    <div class="brand">
+      <canvas id="crest" role="img" aria-label="Horizons guild crest" hidden></canvas>
+      <div>
+        <h1>Horizons guild crafters</h1>
+        <p class="sub" id="summary">Loading guild data…</p>
+      </div>
     </div>
     <a class="btn" href="https://github.com/horizons-guild/horizons-crafters/issues/new" target="_blank" rel="noopener">Report a bug</a>
   </header>
@@ -271,6 +277,56 @@ $("recipe-known").addEventListener("change", renderSearch);
 $("roster-q").addEventListener("input", renderRoster);
 $("roster-prof").addEventListener("change", renderRoster);
 
+// The crest's emblem and border are greyscale images that the game tints with the guild's colours.
+const loadImage = (src) => new Promise((ok, fail) => {
+  const img = new Image(); img.crossOrigin = "anonymous"; img.onload = () => ok(img); img.onerror = fail; img.src = src;
+});
+// Brightness is taken relative to the image's brightest pixel, which gets the full colour:
+// the source images are dark, and multiplying them as they are leaves the crest muddy.
+function tinted(img, rgb) {
+  const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+  const x = c.getContext("2d");
+  x.drawImage(img, 0, 0);
+  const pixels = x.getImageData(0, 0, c.width, c.height), d = pixels.data;
+  let peak = 1;
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3] && d[i] > peak) peak = d[i];
+  for (let i = 0; i < d.length; i += 4) {
+    const shade = d[i] / peak;
+    for (let k = 0; k < 3; k++) d[i + k] = rgb[k] * shade;
+  }
+  x.putImageData(pixels, 0, 0);
+  return c;
+}
+async function drawCrest(crest) {
+  const [border, emblem] = await Promise.all([loadImage(crest.border.image), loadImage(crest.emblem.image)]);
+  const w = border.width, h = border.height;
+  const edge = tinted(border, crest.border.color);
+  // The background fills the shield the border outlines. The border is drawn as loose strokes
+  // (a top band, two sides, a pointed bottom) that do not quite meet, so the gaps are bridged:
+  // a row above where the sides end keeps the width of the row below it, and a column the top
+  // band does not reach starts where the sides start.
+  const alpha = edge.getContext("2d").getImageData(0, 0, w, h).data;
+  const left = new Array(h).fill(w), right = new Array(h).fill(-1), top = new Array(w).fill(h), bottom = new Array(w).fill(-1);
+  for (let y = 0; y < h; y++) for (let px = 0; px < w; px++) if (alpha[(y * w + px) * 4 + 3] > 127) {
+    left[y] = Math.min(left[y], px); right[y] = Math.max(right[y], px);
+    top[px] = Math.min(top[px], y); bottom[px] = Math.max(bottom[px], y);
+  }
+  let sidesStart = Math.floor(h / 2);
+  for (let y = sidesStart; y >= 0; y--) {
+    if (right[y] - left[y] < 0.8 * (right[y + 1] - left[y + 1])) { left[y] = left[y + 1]; right[y] = right[y + 1]; }
+    else sidesStart = y;
+  }
+  const band = top.map((y) => (y < h / 3 ? y : sidesStart));
+  const cv = $("crest"); cv.width = w; cv.height = h;
+  const x = cv.getContext("2d");
+  x.fillStyle = `rgb(${crest.background.join(" ")})`;
+  for (let y = 0; y < h; y++) for (let px = left[y]; px <= right[y]; px++)
+    if (y >= band[px] && y <= bottom[px]) x.fillRect(px, y, 1, 1);
+  x.drawImage(tinted(emblem, crest.emblem.color), Math.round((w - emblem.width) / 2), Math.round((h - emblem.height) / 2));
+  x.drawImage(edge, 0, 0);
+  cv.hidden = false;
+}
+
 async function load() {
   const json = async (f) => { const r = await fetch(f); if (!r.ok) throw new Error(`${f}: ${r.status}`); return r.json(); };
   const [meta, m, r] = await Promise.all([json("meta.json"), json("members.json"), json("recipes.json")]);
@@ -287,6 +343,8 @@ async function load() {
   }
   const when = new Date(meta.fetchedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
   $("summary").textContent = `${meta.members} members, ${meta.members - meta.noProfile} with profession data, ${recipes.length} recipes in the game. Read from the game on ${when}.`;
+
+  if (meta.crest) drawCrest(meta.crest).catch(() => {}); // decoration only: the page works without it
 
   const all = [...HYJAL.flatMap((s) => s[2]), ...HYJAL_FLASKS];
   const knownCount = all.filter((n) => whoKnows(n).length).length;
