@@ -45,7 +45,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 input, select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; min-width: 0; }
 input[type="search"] { flex: 1 1 220px; }
 section { display: flex; flex-direction: column; gap: 14px; }
-section[hidden] { display: none; }
+section[hidden], .scroll[hidden] { display: none; }
 .scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
 table { border-collapse: collapse; width: 100%; }
 th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
@@ -85,9 +85,11 @@ td.known .chip { background: var(--surface); }
       <button aria-pressed="false" data-prof="Blacksmithing">Blacksmithing</button>
       <button aria-pressed="false" data-prof="Leatherworking">Leatherworking</button>
       <button aria-pressed="false" data-prof="Tailoring">Tailoring</button>
+      <button aria-pressed="false" data-prof="Alchemy">Alchemy</button>
     </div>
-    <div class="scroll"><table class="grid" id="hyjal-table"></table></div>
-    <p class="note">Recipes are sold by Aisarra Nightmeadow for Malleable Essence of Nature: legs cost 8 at Friendly, the other slots cost 6 at a higher Guardians of Hyjal standing.</p>
+    <div class="scroll" id="hyjal-armor"><table class="grid" id="hyjal-table"></table></div>
+    <div class="scroll" id="hyjal-alchemy"><table class="grid" id="hyjal-flasks"></table></div>
+    <p class="note" id="hyjal-armor-note">Armor recipes are sold by Aisarra Nightmeadow for Malleable Essence of Nature: legs cost 8 at Friendly, the other slots cost 6 at a higher Guardians of Hyjal standing.</p>
   </section>
 
   <section id="view-search" aria-labelledby="tab-search" hidden>
@@ -133,6 +135,8 @@ const HYJAL = [
   ["Tailoring", "Warlock", ["Demonheart Leggings", "Demonheart Spaulders", "Demonheart Gloves", "Demonheart Boots"]],
 ];
 const SLOTS = ["Legs", "Shoulders", "Hands", "Feet"];
+// Alchemy's Hyjal recipes are flasks, so they get a row of their own instead of a slot grid.
+const HYJAL_FLASKS = ["Flask of Natural Accuracy", "Flask of Natural Aggression", "Flask of Natural Precision", "Flask of Natural Swiftness"];
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
@@ -151,8 +155,27 @@ function chips(list) {
   return box;
 }
 
+function recipeCell(name) {
+  const known = whoKnows(name);
+  const td = el("td", known.length ? "known" : "");
+  td.append(el("div", "recipe", name));
+  td.append(known.length ? chips(known) : el("div", "none", "Nobody yet"));
+  return td;
+}
+
 function renderHyjal(prof) {
+  const armor = prof !== "Alchemy", flasks = !prof || prof === "Alchemy";
+  $("hyjal-armor").hidden = $("hyjal-armor-note").hidden = !armor;
+  $("hyjal-alchemy").hidden = !flasks;
+  const ft = $("hyjal-flasks"); ft.replaceChildren();
+  if (flasks) {
+    const tr = el("tr");
+    const th = el("th"); th.scope = "row"; th.append(el("div", null, "Flasks"), el("div", "none", "Alchemy")); tr.append(th);
+    for (const name of HYJAL_FLASKS) tr.append(recipeCell(name));
+    const body = el("tbody"); body.append(tr); ft.append(body);
+  }
   const t = $("hyjal-table"); t.replaceChildren();
+  if (!armor) return;
   const head = el("tr"); head.append(el("th", null, "Set"));
   SLOTS.forEach((s) => head.append(el("th", null, s)));
   const thead = el("thead"); thead.append(head); t.append(thead);
@@ -161,13 +184,7 @@ function renderHyjal(prof) {
     if (prof && p !== prof) continue;
     const tr = el("tr");
     const th = el("th"); th.scope = "row"; th.append(el("div", null, who), el("div", "none", p)); tr.append(th);
-    for (const name of names) {
-      const known = whoKnows(name);
-      const td = el("td", known.length ? "known" : "");
-      td.append(el("div", "recipe", name));
-      td.append(known.length ? chips(known) : el("div", "none", "Nobody yet"));
-      tr.append(td);
-    }
+    for (const name of names) tr.append(recipeCell(name));
     body.append(tr);
   }
   t.append(body);
@@ -253,7 +270,7 @@ async function load() {
   const when = new Date(meta.fetchedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
   $("summary").textContent = `${meta.members} members, ${meta.members - meta.noProfile} with profession data, ${recipes.length} recipes in the game. Read from the game on ${when}.`;
 
-  const all = HYJAL.flatMap((s) => s[2]);
+  const all = [...HYJAL.flatMap((s) => s[2]), ...HYJAL_FLASKS];
   const knownCount = all.filter((n) => whoKnows(n).length).length;
   $("hyjal-summary").textContent = `${knownCount} of ${all.length} Hyjal recipes are known by at least one member.`;
 

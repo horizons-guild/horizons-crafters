@@ -64,6 +64,6 @@ npm run test:local   # full refresh against the real API, in memory; needs BNET_
 npm run dev:site     # serve the site locally
 ```
 
-The "Hyjal recipes" tab is a hand-written list of the 72 recipes in `site/public/index.html`; everything else is derived from the API.
+The "Hyjal recipes" tab is a hand-written list of 76 recipes (72 armor pieces and 4 flasks) in `site/public/index.html`; everything else is derived from the API.
 
 Not affiliated with or endorsed by Blizzard Entertainment. World of Warcraft is a trademark of Blizzard Entertainment, Inc.
